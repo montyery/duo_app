@@ -1,0 +1,1465 @@
+prompt:
+""Create a simple yet professional Python application for demo purposes.
+
+Requirements:
+
+Build a small command-line "Expense Tracker" app.
+Features:
+Add an expense (amount + category)
+List all expenses
+Show total spent
+Store data in a JSON file for persistence.
+Provide clean project file structure.
+Put code in a src/ folder.
+Add a README.md with instructions.
+Output:
+
+1)Folder structure
+2)Code for all files
+3)Instructions to run the app
+"""
+Duo:
+Expense Tracker - Professional Python CLI Application
+1. Project Folder Structure
+expense-tracker/
+│
+├── src/
+│   ├── __init__.py
+│   ├── expense_tracker.py
+│   ├── expense.py
+│   └── storage.py
+│
+├── data/
+│   └── expenses.json (auto-created)
+│
+├── main.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+2. File Contents
+src/__init__.py
+"""
+Expense Tracker Package
+A simple command-line expense tracking application
+"""
+
+__version__ = "1.0.0"
+__author__ = "Your Name"
+src/expense.py
+"""
+Expense model class
+"""
+
+from datetime import datetime
+
+
+class Expense:
+    """Represents a single expense entry"""
+    
+    def __init__(self, amount, category, description="", date=None):
+        """
+        Initialize an expense
+        
+        Args:
+            amount (float): The expense amount
+            category (str): The expense category
+            description (str): Optional description
+            date (str): Optional date (ISO format)
+        """
+        self.amount = float(amount)
+        self.category = category.strip().title()
+        self.description = description.strip()
+        self.date = date or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    def to_dict(self):
+        """Convert expense to dictionary"""
+        return {
+            "amount": self.amount,
+            "category": self.category,
+            "description": self.description,
+            "date": self.date
+        }
+    
+    @classmethod
+    def from_dict(cls, data):
+        """Create expense from dictionary"""
+        return cls(
+            amount=data["amount"],
+            category=data["category"],
+            description=data.get("description", ""),
+            date=data.get("date")
+        )
+    
+    def __str__(self):
+        """String representation of expense"""
+        desc = f" - {self.description}" if self.description else ""
+        return f"${self.amount:.2f} | {self.category}{desc} | {self.date}"
+src/storage.py
+"""
+Storage handler for expense data
+"""
+
+import json
+import os
+from pathlib import Path
+
+
+class Storage:
+    """Handles reading and writing expense data to JSON file"""
+    
+    def __init__(self, filepath="data/expenses.json"):
+        """
+        Initialize storage
+        
+        Args:
+            filepath (str): Path to JSON storage file
+        """
+        self.filepath = filepath
+        self._ensure_file_exists()
+    
+    def _ensure_file_exists(self):
+        """Create data directory and file if they don't exist"""
+        # Create directory
+        directory = os.path.dirname(self.filepath)
+        if directory:
+            Path(directory).mkdir(parents=True, exist_ok=True)
+        
+        # Create file with empty list if it doesn't exist
+        if not os.path.exists(self.filepath):
+            with open(self.filepath, 'w') as f:
+                json.dump([], f)
+    
+    def load_expenses(self):
+        """
+        Load all expenses from file
+        
+        Returns:
+            list: List of expense dictionaries
+        """
+        try:
+            with open(self.filepath, 'r') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, FileNotFoundError):
+            return []
+    
+    def save_expenses(self, expenses):
+        """
+        Save expenses to file
+        
+        Args:
+            expenses (list): List of expense dictionaries
+        """
+        with open(self.filepath, 'w') as f:
+            json.dump(expenses, f, indent=2)
+    
+    def clear_all(self):
+        """Clear all expenses"""
+        self.save_expenses([])
+src/expense_tracker.py
+"""
+Main Expense Tracker application logic
+"""
+
+from src.expense import Expense
+from src.storage import Storage
+
+
+class ExpenseTracker:
+    """Main application class for expense tracking"""
+    
+    def __init__(self, storage_path="data/expenses.json"):
+        """
+        Initialize expense tracker
+        
+        Args:
+            storage_path (str): Path to storage file
+        """
+        self.storage = Storage(storage_path)
+        self.expenses = []
+        self.load_expenses()
+    
+    def load_expenses(self):
+        """Load expenses from storage"""
+        expense_data = self.storage.load_expenses()
+        self.expenses = [Expense.from_dict(data) for data in expense_data]
+    
+    def save_expenses(self):
+        """Save expenses to storage"""
+        expense_data = [expense.to_dict() for expense in self.expenses]
+        self.storage.save_expenses(expense_data)
+    
+    def add_expense(self, amount, category, description=""):
+        """
+        Add a new expense
+        
+        Args:
+            amount (float): Expense amount
+            category (str): Expense category
+            description (str): Optional description
+        
+        Returns:
+            Expense: The created expense object
+        """
+        expense = Expense(amount, category, description)
+        self.expenses.append(expense)
+        self.save_expenses()
+        return expense
+    
+    def get_all_expenses(self):
+        """
+        Get all expenses
+        
+        Returns:
+            list: List of all expenses
+        """
+        return self.expenses
+    
+    def get_total(self):
+        """
+        Calculate total of all expenses
+        
+        Returns:
+            float: Total amount spent
+        """
+        return sum(expense.amount for expense in self.expenses)
+    
+    def get_expenses_by_category(self, category):
+        """
+        Get expenses filtered by category
+        
+        Args:
+            category (str): Category to filter by
+        
+        Returns:
+            list: Filtered expenses
+        """
+        return [e for e in self.expenses if e.category.lower() == category.lower()]
+    
+    def get_category_totals(self):
+        """
+        Get total spending by category
+        
+        Returns:
+            dict: Dictionary of category totals
+        """
+        totals = {}
+        for expense in self.expenses:
+            category = expense.category
+            totals[category] = totals.get(category, 0) + expense.amount
+        return totals
+    
+    def clear_all_expenses(self):
+        """Clear all expenses"""
+        self.expenses = []
+        self.storage.clear_all()
+main.py
+#!/usr/bin/env python3
+"""
+Expense Tracker - Command Line Interface
+A simple application to track your expenses
+"""
+
+import sys
+from src.expense_tracker import ExpenseTracker
+
+
+def print_header():
+    """Print application header"""
+    print("\n" + "="*60)
+    print("           💰 EXPENSE TRACKER 💰")
+    print("="*60)
+
+
+def print_menu():
+    """Print main menu"""
+    print("\n📋 MENU:")
+    print("  1. Add Expense")
+    print("  2. View All Expenses")
+    print("  3. View Total Spent")
+    print("  4. View by Category")
+    print("  5. Category Summary")
+    print("  6. Clear All Expenses")
+    print("  7. Exit")
+    print("-" * 60)
+
+
+def add_expense(tracker):
+    """Handle adding a new expense"""
+    print("\n➕ ADD NEW EXPENSE")
+    print("-" * 60)
+    
+    try:
+        amount = float(input("Enter amount: $"))
+        if amount <= 0:
+            print("❌ Amount must be positive!")
+            return
+        
+        category = input("Enter category (e.g., Food, Transport, Entertainment): ").strip()
+        if not category:
+            print("❌ Category cannot be empty!")
+            return
+        
+        description = input("Enter description (optional): ").strip()
+        
+        expense = tracker.add_expense(amount, category, description)
+        print(f"\n✅ Expense added successfully!")
+        print(f"   {expense}")
+        
+    except ValueError:
+        print("❌ Invalid amount! Please enter a number.")
+
+
+def view_all_expenses(tracker):
+    """Display all expenses"""
+    expenses = tracker.get_all_expenses()
+    
+    print("\n📊 ALL EXPENSES")
+    print("-" * 60)
+    
+    if not expenses:
+        print("No expenses recorded yet.")
+        return
+    
+    for i, expense in enumerate(expenses, 1):
+        print(f"{i}. {expense}")
+    
+    print("-" * 60)
+    print(f"Total Expenses: {len(expenses)}")
+
+
+def view_total(tracker):
+    """Display total spending"""
+    total = tracker.get_total()
+    
+    print("\n💵 TOTAL SPENDING")
+    print("-" * 60)
+    print(f"Total Amount Spent: ${total:.2f}")
+
+
+def view_by_category(tracker):
+    """View expenses filtered by category"""
+    category = input("\nEnter category to filter: ").strip()
+    
+    expenses = tracker.get_expenses_by_category(category)
+    
+    print(f"\n📂 EXPENSES IN '{category.upper()}' CATEGORY")
+    print("-" * 60)
+    
+    if not expenses:
+        print(f"No expenses found in '{category}' category.")
+        return
+    
+    total = sum(e.amount for e in expenses)
+    
+    for i, expense in enumerate(expenses, 1):
+        print(f"{i}. {expense}")
+    
+    print("-" * 60)
+    print(f"Total in {category}: ${total:.2f}")
+
+
+def category_summary(tracker):
+    """Display spending summary by category"""
+    totals = tracker.get_category_totals()
+    
+    print("\n📈 CATEGORY SUMMARY")
+    print("-" * 60)
+    
+    if not totals:
+        print("No expenses recorded yet.")
+        return
+    
+    # Sort by amount (descending)
+    sorted_categories = sorted(totals.items(), key=lambda x: x[1], reverse=True)
+    
+    for category, amount in sorted_categories:
+        percentage = (amount / tracker.get_total()) * 100
+        print(f"{category:20} ${amount:>10.2f}  ({percentage:>5.1f}%)")
+    
+    print("-" * 60)
+    print(f"{'TOTAL':20} ${tracker.get_total():>10.2f}  (100.0%)")
+
+
+def clear_expenses(tracker):
+    """Clear all expenses with confirmation"""
+    print("\n⚠️  WARNING: This will delete ALL expenses!")
+    confirm = input("Are you sure? (yes/no): ").strip().lower()
+    
+    if confirm == 'yes':
+        tracker.clear_all_expenses()
+        print("✅ All expenses cleared!")
+    else:
+        print("❌ Operation cancelled.")
+
+
+def main():
+    """Main application loop"""
+    tracker = ExpenseTracker()
+    
+    print_header()
+    print("Welcome! Track your expenses easily.")
+    
+    while True:
+        print_menu()
+        
+        try:
+            choice = input("Select an option (1-7): ").strip()
+            
+            if choice == '1':
+                add_expense(tracker)
+            elif choice == '2':
+                view_all_expenses(tracker)
+            elif choice == '3':
+                view_total(tracker)
+            elif choice == '4':
+                view_by_category(tracker)
+            elif choice == '5':
+                category_summary(tracker)
+            elif choice == '6':
+                clear_expenses(tracker)
+            elif choice == '7':
+                print("\n👋 Thank you for using Expense Tracker!")
+                print("="*60 + "\n")
+                sys.exit(0)
+            else:
+                print("❌ Invalid option! Please select 1-7.")
+        
+        except KeyboardInterrupt:
+            print("\n\n👋 Goodbye!")
+            sys.exit(0)
+        except Exception as e:
+            print(f"❌ An error occurred: {e}")
+
+
+if __name__ == "__main__":
+    main()
+requirements.txt
+# No external dependencies required
+# Python 3.7+ standard library only
+README.md
+# 💰 Expense Tracker
+
+A simple, professional command-line application to track your personal expenses.
+
+## Features
+
+✅ **Add Expenses** - Record expenses with amount, category, and description  
+✅ **View All Expenses** - See complete expense history  
+✅ **Total Spending** - Calculate total amount spent  
+✅ **Category Filtering** - View expenses by specific category  
+✅ **Category Summary** - See spending breakdown by category with percentages  
+✅ **Data Persistence** - All data saved in JSON format  
+✅ **Clean Interface** - Professional command-line UI  
+
+## Requirements
+
+- Python 3.7 or higher
+- No external dependencies (uses Python standard library only)
+
+## Installation
+
+1. **Clone or download this project:**
+   ```bash
+   git clone <repository-url>
+   cd expense-tracker
+Verify Python installation:
+python --version
+# or
+python3 --version
+Usage
+Run the application:
+python main.py
+# or
+python3 main.py
+Menu Options:
+Add Expense - Enter amount, category, and optional description
+View All Expenses - Display all recorded expenses
+View Total Spent - Show total spending amount
+View by Category - Filter expenses by category
+Category Summary - See spending breakdown with percentages
+Clear All Expenses - Delete all expense records (with confirmation)
+Exit - Close the application
+Example Usage
+💰 EXPENSE TRACKER 💰
+
+📋 MENU:
+  1. Add Expense
+  2. View All Expenses
+  3. View Total Spent
+  4. View by Category
+  5. Category Summary
+  6. Clear All Expenses
+  7. Exit
+
+Select an option (1-7): 1
+
+➕ ADD NEW EXPENSE
+Enter amount: $45.50
+Enter category: Food
+Enter description: Lunch at restaurant
+
+✅ Expense added successfully!
+   $45.50 | Food - Lunch at restaurant | 2026-02-10 14:30:00
+Project Structure
+expense-tracker/
+│
+├── src/                      # Source code
+│   ├── __init__.py          # Package initialization
+│   ├── expense.py           # Expense model class
+│   ├── expense_tracker.py   # Main application logic
+│   └── storage.py           # JSON storage handler
+│
+├── data/                     # Data storage
+│   └── expenses.json        # Expense data (auto-created)
+│
+├── main.py                   # Application entry point
+├── requirements.txt          # Dependencies (none required)
+└── README.md                # This file
+Data Storage
+Expenses are stored in data/expenses.json in the following format:
+
+[
+  {
+    "amount": 45.50,
+    "category": "Food",
+    "description": "Lunch at restaurant",
+    "date": "2026-02-10 14:30:00"
+  }
+]
+Categories
+Common expense categories include:
+
+Food
+Transport
+Entertainment
+Shopping
+Bills
+Healthcare
+Education
+Other
+You can create your own custom categories!
+
+Demo Presentation Tips
+Start fresh - Clear all expenses before demo
+Add variety - Use different categories and amounts
+Show features - Demonstrate all menu options
+Highlight summary - Category breakdown is impressive
+Show persistence - Exit and restart to show data saves
+Troubleshooting
+Issue: ModuleNotFoundError: No module named 'src'
+Solution: Make sure you're running from the project root directory
+
+Issue: Permission denied
+Solution: Make sure the data/ directory is writable
+
+Issue: Data not saving
+Solution: Check that data/expenses.json exists and is not read-only
+
+Future Enhancements
+Export to CSV/Excel
+Date range filtering
+Budget tracking
+Monthly reports
+Expense editing/deletion
+Multi-currency support
+License
+MIT License - Feel free to use for personal or educational purposes.
+
+Author
+Created for demonstration purposes.
+
+Happy Expense Tracking! 💰
+
+
+---
+
+#### `.gitignore`
+Python
+pycache/ *.py[cod] *$py.class *.so .Python
+
+Virtual Environment
+venv/ env/ ENV/
+
+Data files (optional - remove if you want to track expenses.json)
+data/expenses.json
+
+IDE
+.vscode/ .idea/ *.swp *.swo
+
+OS
+.DS_Store Thumbs.db
+
+Distribution
+dist/ build/ *.egg-info/
+
+
+---
+
+### 3. Quick Start Instructions
+
+```bash
+# 1. Create project directory
+mkdir expense-tracker
+cd expense-tracker
+
+# 2. Create all files as shown above
+
+# 3. Run the application
+python main.py
+
+# 4. Start tracking expenses!
+4. Demo Script for Presentation
+# Step 1: Add some expenses
+# Select option 1 and add:
+- $50.00, Food, "Grocery shopping"
+- $25.00, Transport, "Taxi to office"
+- $100.00, Entertainment, "Concert tickets"
+- $30.00, Food, "Dinner"
+
+# Step 2: View all expenses (option 2)
+
+# Step 3: Show total (option 3)
+
+# Step 4: Category summary (option 5)
+# This shows the impressive breakdown!
+
+# Step 5: Exit and restart to show persistence
+This is a complete, professional, and presentation-ready Python application! All code follows best practices with proper documentation, error handling, and clean architecture.
+
+
+"prompt"
+{{Me:
+Convert my existing expense tracker Python app into a Flask web application with a clean UI.
+
+Requirements:
+
+Homepage with buttons: Add Expense, View Expenses, View Summary
+Form to add a new expense (amount, category, description)
+Table to list all expenses
+Summary page showing total spent per category
+Save all data in JSON (same as current app)
+Use Bootstrap for simple UI styling
+Keep project structure: src/ templates/ static/
+Give me all files and full folder structure
+Update main.py to run the Flask app }}
+
+
+Duo:
+Expense Tracker - Flask Web Application
+Complete Folder Structure
+expense-tracker-web/
+│
+├── src/
+│   ├── __init__.py
+│   ├── expense.py
+│   ├── expense_tracker.py
+│   └── storage.py
+│
+├── templates/
+│   ├── base.html
+│   ├── index.html
+│   ├── add_expense.html
+│   ├── view_expenses.html
+│   └── summary.html
+│
+├── static/
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── script.js
+│
+├── data/
+│   └── expenses.json (auto-created)
+│
+├── main.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+1. Backend Files (Keep existing with minor updates)
+src/__init__.py
+"""
+Expense Tracker Package
+A Flask web application for expense tracking
+"""
+
+__version__ = "2.0.0"
+__author__ = "Your Name"
+src/expense.py
+"""
+Expense model class
+"""
+
+from datetime import datetime
+
+
+class Expense:
+    """Represents a single expense entry"""
+    
+    def __init__(self, amount, category, description="", date=None, expense_id=None):
+        """
+        Initialize an expense
+        
+        Args:
+            amount (float): The expense amount
+            category (str): The expense category
+            description (str): Optional description
+            date (str): Optional date (ISO format)
+            expense_id (int): Optional unique ID
+        """
+        self.id = expense_id
+        self.amount = float(amount)
+        self.category = category.strip().title()
+        self.description = description.strip()
+        self.date = date or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    def to_dict(self):
+        """Convert expense to dictionary"""
+        return {
+            "id": self.id,
+            "amount": self.amount,
+            "category": self.category,
+            "description": self.description,
+            "date": self.date
+        }
+    
+    @classmethod
+    def from_dict(cls, data):
+        """Create expense from dictionary"""
+        return cls(
+            amount=data["amount"],
+            category=data["category"],
+            description=data.get("description", ""),
+            date=data.get("date"),
+            expense_id=data.get("id")
+        )
+    
+    def __str__(self):
+        """String representation of expense"""
+        desc = f" - {self.description}" if self.description else ""
+        return f"${self.amount:.2f} | {self.category}{desc} | {self.date}"
+src/storage.py
+"""
+Storage handler for expense data
+"""
+
+import json
+import os
+from pathlib import Path
+
+
+class Storage:
+    """Handles reading and writing expense data to JSON file"""
+    
+    def __init__(self, filepath="data/expenses.json"):
+        """
+        Initialize storage
+        
+        Args:
+            filepath (str): Path to JSON storage file
+        """
+        self.filepath = filepath
+        self._ensure_file_exists()
+    
+    def _ensure_file_exists(self):
+        """Create data directory and file if they don't exist"""
+        # Create directory
+        directory = os.path.dirname(self.filepath)
+        if directory:
+            Path(directory).mkdir(parents=True, exist_ok=True)
+        
+        # Create file with empty list if it doesn't exist
+        if not os.path.exists(self.filepath):
+            with open(self.filepath, 'w') as f:
+                json.dump([], f)
+    
+    def load_expenses(self):
+        """
+        Load all expenses from file
+        
+        Returns:
+            list: List of expense dictionaries
+        """
+        try:
+            with open(self.filepath, 'r') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, FileNotFoundError):
+            return []
+    
+    def save_expenses(self, expenses):
+        """
+        Save expenses to file
+        
+        Args:
+            expenses (list): List of expense dictionaries
+        """
+        with open(self.filepath, 'w') as f:
+            json.dump(expenses, f, indent=2)
+    
+    def clear_all(self):
+        """Clear all expenses"""
+        self.save_expenses([])
+src/expense_tracker.py
+"""
+Main Expense Tracker application logic
+"""
+
+from src.expense import Expense
+from src.storage import Storage
+
+
+class ExpenseTracker:
+    """Main application class for expense tracking"""
+    
+    def __init__(self, storage_path="data/expenses.json"):
+        """
+        Initialize expense tracker
+        
+        Args:
+            storage_path (str): Path to storage file
+        """
+        self.storage = Storage(storage_path)
+        self.expenses = []
+        self.load_expenses()
+    
+    def load_expenses(self):
+        """Load expenses from storage"""
+        expense_data = self.storage.load_expenses()
+        self.expenses = [Expense.from_dict(data) for data in expense_data]
+        # Assign IDs if not present
+        for i, expense in enumerate(self.expenses):
+            if expense.id is None:
+                expense.id = i + 1
+    
+    def save_expenses(self):
+        """Save expenses to storage"""
+        expense_data = [expense.to_dict() for expense in self.expenses]
+        self.storage.save_expenses(expense_data)
+    
+    def add_expense(self, amount, category, description=""):
+        """
+        Add a new expense
+        
+        Args:
+            amount (float): Expense amount
+            category (str): Expense category
+            description (str): Optional description
+        
+        Returns:
+            Expense: The created expense object
+        """
+        # Generate new ID
+        new_id = max([e.id for e in self.expenses], default=0) + 1
+        expense = Expense(amount, category, description, expense_id=new_id)
+        self.expenses.append(expense)
+        self.save_expenses()
+        return expense
+    
+    def get_all_expenses(self):
+        """
+        Get all expenses
+        
+        Returns:
+            list: List of all expenses
+        """
+        return sorted(self.expenses, key=lambda x: x.date, reverse=True)
+    
+    def get_expense_by_id(self, expense_id):
+        """
+        Get expense by ID
+        
+        Args:
+            expense_id (int): Expense ID
+        
+        Returns:
+            Expense or None: The expense if found
+        """
+        for expense in self.expenses:
+            if expense.id == expense_id:
+                return expense
+        return None
+    
+    def delete_expense(self, expense_id):
+        """
+        Delete expense by ID
+        
+        Args:
+            expense_id (int): Expense ID to delete
+        
+        Returns:
+            bool: True if deleted, False if not found
+        """
+        expense = self.get_expense_by_id(expense_id)
+        if expense:
+            self.expenses.remove(expense)
+            self.save_expenses()
+            return True
+        return False
+    
+    def get_total(self):
+        """
+        Calculate total of all expenses
+        
+        Returns:
+            float: Total amount spent
+        """
+        return sum(expense.amount for expense in self.expenses)
+    
+    def get_expenses_by_category(self, category):
+        """
+        Get expenses filtered by category
+        
+        Args:
+            category (str): Category to filter by
+        
+        Returns:
+            list: Filtered expenses
+        """
+        return [e for e in self.expenses if e.category.lower() == category.lower()]
+    
+    def get_category_totals(self):
+        """
+        Get total spending by category
+        
+        Returns:
+            dict: Dictionary of category totals
+        """
+        totals = {}
+        for expense in self.expenses:
+            category = expense.category
+            totals[category] = totals.get(category, 0) + expense.amount
+        return totals
+    
+    def clear_all_expenses(self):
+        """Clear all expenses"""
+        self.expenses = []
+        self.storage.clear_all()
+2. Flask Application
+main.py
+#!/usr/bin/env python3
+"""
+Expense Tracker - Flask Web Application
+"""
+
+from flask import Flask, render_template, request, redirect, url_for, flash
+from src.expense_tracker import ExpenseTracker
+
+app = Flask(__name__)
+app.secret_key = 'your-secret-key-change-in-production'
+
+# Initialize expense tracker
+tracker = ExpenseTracker()
+
+
+@app.route('/')
+def index():
+    """Homepage"""
+    total_expenses = len(tracker.get_all_expenses())
+    total_spent = tracker.get_total()
+    categories = len(tracker.get_category_totals())
+    
+    return render_template('index.html',
+                         total_expenses=total_expenses,
+                         total_spent=total_spent,
+                         categories=categories)
+
+
+@app.route('/add', methods=['GET', 'POST'])
+def add_expense():
+    """Add new expense"""
+    if request.method == 'POST':
+        try:
+            amount = float(request.form.get('amount'))
+            category = request.form.get('category')
+            description = request.form.get('description', '')
+            
+            if amount <= 0:
+                flash('Amount must be positive!', 'danger')
+                return redirect(url_for('add_expense'))
+            
+            if not category:
+                flash('Category is required!', 'danger')
+                return redirect(url_for('add_expense'))
+            
+            expense = tracker.add_expense(amount, category, description)
+            flash(f'Expense added successfully! ${amount:.2f} in {category}', 'success')
+            return redirect(url_for('view_expenses'))
+            
+        except ValueError:
+            flash('Invalid amount! Please enter a valid number.', 'danger')
+            return redirect(url_for('add_expense'))
+    
+    # Get existing categories for dropdown
+    categories = list(tracker.get_category_totals().keys())
+    return render_template('add_expense.html', categories=categories)
+
+
+@app.route('/expenses')
+def view_expenses():
+    """View all expenses"""
+    expenses = tracker.get_all_expenses()
+    total = tracker.get_total()
+    return render_template('view_expenses.html', expenses=expenses, total=total)
+
+
+@app.route('/summary')
+def summary():
+    """View category summary"""
+    category_totals = tracker.get_category_totals()
+    total = tracker.get_total()
+    
+    # Calculate percentages
+    summary_data = []
+    for category, amount in sorted(category_totals.items(), key=lambda x: x[1], reverse=True):
+        percentage = (amount / total * 100) if total > 0 else 0
+        summary_data.append({
+            'category': category,
+            'amount': amount,
+            'percentage': percentage
+        })
+    
+    return render_template('summary.html', 
+                         summary_data=summary_data, 
+                         total=total)
+
+
+@app.route('/delete/<int:expense_id>')
+def delete_expense(expense_id):
+    """Delete an expense"""
+    if tracker.delete_expense(expense_id):
+        flash('Expense deleted successfully!', 'success')
+    else:
+        flash('Expense not found!', 'danger')
+    return redirect(url_for('view_expenses'))
+
+
+@app.route('/clear', methods=['POST'])
+def clear_all():
+    """Clear all expenses"""
+    tracker.clear_all_expenses()
+    flash('All expenses cleared!', 'warning')
+    return redirect(url_for('index'))
+
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)
+3. HTML Templates
+templates/base.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Expense Tracker{% endblock %}</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-wallet2"></i> Expense Tracker
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="bi bi-house-door"></i> Home
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('add_expense') }}">
+                            <i class="bi bi-plus-circle"></i> Add Expense
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('view_expenses') }}">
+                            <i class="bi bi-list-ul"></i> View Expenses
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('summary') }}">
+                            <i class="bi bi-pie-chart"></i> Summary
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content -->
+    <main class="container my-5">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light text-center py-4 mt-5">
+        <div class="container">
+            <p class="text-muted mb-0">
+                <i class="bi bi-wallet2"></i> Expense Tracker &copy; 2026
+            </p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
+templates/index.html
+{% extends "base.html" %}
+
+{% block title %}Home - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="text-center mb-5">
+    <h1 class="display-4 mb-3">
+        <i class="bi bi-wallet2 text-primary"></i> Expense Tracker
+    </h1>
+    <p class="lead text-muted">Manage your expenses efficiently and track your spending</p>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary mb-3">
+                    <i class="bi bi-receipt"></i>
+                </div>
+                <h3 class="display-5 fw-bold text-primary">{{ total_expenses }}</h3>
+                <p class="text-muted mb-0">Total Expenses</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="stat-icon bg-success bg-opacity-10 text-success mb-3">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+                <h3 class="display-5 fw-bold text-success">${{ "%.2f"|format(total_spent) }}</h3>
+                <p class="text-muted mb-0">Total Spent</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="stat-icon bg-info bg-opacity-10 text-info mb-3">
+                    <i class="bi bi-tags"></i>
+                </div>
+                <h3 class="display-5 fw-bold text-info">{{ categories }}</h3>
+                <p class="text-muted mb-0">Categories</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card action-card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="action-icon bg-primary bg-opacity-10 text-primary mb-3">
+                    <i class="bi bi-plus-circle-fill"></i>
+                </div>
+                <h5 class="card-title">Add Expense</h5>
+                <p class="card-text text-muted">Record a new expense with category and description</p>
+                <a href="{{ url_for('add_expense') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Add New
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card action-card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="action-icon bg-success bg-opacity-10 text-success mb-3">
+                    <i class="bi bi-list-ul"></i>
+                </div>
+                <h5 class="card-title">View Expenses</h5>
+                <p class="card-text text-muted">See all your recorded expenses in detail</p>
+                <a href="{{ url_for('view_expenses') }}" class="btn btn-success">
+                    <i class="bi bi-eye"></i> View All
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card action-card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="action-icon bg-info bg-opacity-10 text-info mb-3">
+                    <i class="bi bi-pie-chart-fill"></i>
+                </div>
+                <h5 class="card-title">View Summary</h5>
+                <p class="card-text text-muted">Analyze spending by category with charts</p>
+                <a href="{{ url_for('summary') }}" class="btn btn-info">
+                    <i class="bi bi-graph-up"></i> View Summary
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Clear All Button -->
+{% if total_expenses > 0 %}
+<div class="text-center mt-5">
+    <form method="POST" action="{{ url_for('clear_all') }}" onsubmit="return confirm('Are you sure you want to delete ALL expenses? This cannot be undone!');">
+        <button type="submit" class="btn btn-outline-danger">
+            <i class="bi bi-trash"></i> Clear All Expenses
+        </button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}
+templates/add_expense.html
+{% extends "base.html" %}
+
+{% block title %}Add Expense - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="bi bi-plus-circle"></i> Add New Expense
+                </h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('add_expense') }}">
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">
+                            <i class="bi bi-currency-dollar"></i> Amount *
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="amount" 
+                                   name="amount" 
+                                   step="0.01" 
+                                   min="0.01"
+                                   placeholder="0.00" 
+                                   required 
+                                   autofocus>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="category" class="form-label">
+                            <i class="bi bi-tag"></i> Category *
+                        </label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="category" 
+                               name="category" 
+                               list="categoryList"
+                               placeholder="e.g., Food, Transport, Entertainment" 
+                               required>
+                        <datalist id="categoryList">
+                            {% for cat in categories %}
+                            <option value="{{ cat }}">
+                            {% endfor %}
+                            <option value="Food">
+                            <option value="Transport">
+                            <option value="Entertainment">
+                            <option value="Shopping">
+                            <option value="Bills">
+                            <option value="Healthcare">
+                            <option value="Education">
+                            <option value="Other">
+                        </datalist>
+                        <small class="form-text text-muted">
+                            Start typing to see suggestions or enter a new category
+                        </small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="description" class="form-label">
+                            <i class="bi bi-pencil"></i> Description (Optional)
+                        </label>
+                        <textarea class="form-control" 
+                                  id="description" 
+                                  name="description" 
+                                  rows="3" 
+                                  placeholder="Add details about this expense..."></textarea>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-check-circle"></i> Add Expense
+                        </button>
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quick Tips -->
+        <div class="card mt-4 border-0 bg-light">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">
+                    <i class="bi bi-lightbulb"></i> Quick Tips:
+                </h6>
+                <ul class="small text-muted mb-0">
+                    <li>Use consistent category names for better tracking</li>
+                    <li>Add descriptions to remember what you spent on</li>
+                    <li>Common categories: Food, Transport, Entertainment, Bills</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+templates/view_expenses.html
+{% extends "base.html" %}
+
+{% block title %}View Expenses - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>
+        <i class="bi bi-list-ul text-primary"></i> All Expenses
+    </h2>
+    <a href="{{ url_for('add_expense') }}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Add New
+    </a>
+</div>
+
+{% if expenses %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 5%;">ID</th>
+                        <th style="width: 15%;">Amount</th>
+                        <th style="width: 15%;">Category</th>
+                        <th style="width: 35%;">Description</th>
+                        <th style="width: 20%;">Date</th>
+                        <th style="width: 10%;" class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for expense in expenses %}
+                    <tr>
+                        <td class="align-middle">
+                            <span class="badge bg-secondary">#{{ expense.id }}</span>
+                        </td>
+                        <td class="align-middle">
+                            <strong class="text-success">${{ "%.2f"|format(expense.amount) }}</strong>
+                        </td>
+                        <td class="align-middle">
+                            <span class="badge bg-primary">{{ expense.category }}</span>
+                        </td>
+                        <td class="align-middle">
+                            {% if expense.description %}
+                                <small class="text-muted">{{ expense.description }}</small>
+                            {% else %}
+                                <small class="text-muted fst-italic">No description</small>
+                            {% endif %}
+                        </td>
+                        <td class="align-middle">
+                            <small class="text-muted">
+                                <i class="bi bi-calendar3"></i> {{ expense.date }}
+                            </small>
+                        </td>
+                        <td class="align-middle text-center">
+                            <a href="{{ url_for('delete_expense', expense_id=expense.id) }}" 
+                               class="btn btn-sm btn-outline-danger"
+                               onclick="return confirm('Are you sure you want to delete this expense?');">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <td colspan="1" class="text-end fw-bold">TOTAL:</td>
+                        <td colspan="5">
+                            <strong class="text-success fs-5">${{ "%.2f"|format(total) }}</strong>
+                            <small class="text-muted ms-2">({{ expenses|length }} expenses)</small>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="text-center py-5">
+    <div class="empty-state">
+        <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+        <h4 class="text-muted">No Expenses Yet</h4>
+        <p class="text-muted">Start tracking by adding your first expense!</p>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary mt-3">
+            <i class="bi bi-plus-lg"></i> Add First Expense
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+templates/summary.html
+`html {% extends "base.html" %}
+
+{% block title %}Summary - Expense Tracker{% endblock %}
+
+{% block content %}
+
+Expense Summary
+Breakdown of your spending by category
+
+{% if summary_data %}
+
+Total Spending
+${{ "%.2f"|format(total) }}
+{% for item in summary_data %}
+{{ item.category }}
+${{ "%.2f"|format(item.amount) }}
+{{ "%.1f"|format(item.percentage) }}%
+            <!-- Progress Bar -->
+            <div class="progress" style="height: 10px;">
+                <div class="progress-bar bg-primary" 
+                     role="progressbar" 
+                     style="width: {{ item.percentage }}%"
+                     aria-valuenow="{{ item.percentage }}" 
+                     aria-valuemin="0" 
+                     aria-valuemax="100">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
